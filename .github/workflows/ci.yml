@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  test:
+    strategy:
+      matrix:
+        include:
+          - { name: GCC, os: ubuntu-latest, options: -DCMAKE_CXX_COMPILER=g++ }
+          - { name: Clang with sanitizers, os: ubuntu-latest, options: -DCMAKE_CXX_COMPILER=clang++ -DSANITIZE=ON -DCMAKE_BUILD_TYPE=Debug }
+          - { name: Visual C++, os: windows-latest, options: '' }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: cmake -S . -B build ${{ matrix.options }}
+      - run: cmake --build build --config Release --parallel 4
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: |
+          cp build/Release/callcentre.exe build/callcentre 2>/dev/null || true
+          build/callcentre table scenarios/by-hand.ini
+          build/callcentre run scenarios/helpdesk.ini
+          build/callcentre staff scenarios/contact-centre.ini
+        shell: bash
